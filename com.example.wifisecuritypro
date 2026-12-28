@@ -1,0 +1,333 @@
+addButton(layout, "🛡️ Router Security Test") {
+    routerSecurityTest()
+}private fun routerSecurityTest() {
+    if (!requestWifiPermission()) return
+
+    val dhcp = wifi.dhcpInfo
+
+    val gateway = android.text.format.Formatter
+        .formatIpAddress(dhcp.gateway)
+
+    if (dhcp.gateway == 0) {
+        result.text = "Router not connected!"
+        return
+    }
+
+    result.text = """
+        🛡️ ROUTER SECURITY TEST
+
+        Router IP: $gateway
+
+        Security Checklist:
+
+        1. Change default admin password.
+        2. Use WPA2-AES or WPA3.
+        3. Disable WPS if unnecessary.
+        4. Update router firmware.
+        5. Disable remote administration.
+        6. Use a strong WiFi password.
+
+        ⚠️ Manual checks required.
+    """.trimIndent()
+}<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <uses-permission
+        android:name="android.permission.CHANGE_WIFI_STATE" />
+
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES" />
+
+    <application
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:label="WiFi Security Pro"
+        android:allowBackup="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>package com.example.wifisecuritypro
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.*
+import android.graphics.Color
+
+class MainActivity : Activity() {
+
+    private lateinit var wifi: WifiManager
+    private lateinit var result: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        wifi = applicationContext.getSystemService(
+            Context.WIFI_SERVICE
+        ) as WifiManager
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 25, 20, 20)
+            setBackgroundColor(Color.rgb(15, 23, 42))
+        }
+
+        val scroll = ScrollView(this)
+        scroll.addView(layout)
+
+        val title = TextView(this).apply {
+            text = "📡 WiFi Security Pro"
+            textSize = 27f
+            setTextColor(Color.WHITE)
+            setPadding(0, 10, 0, 25)
+        }
+        layout.addView(title)
+
+        result = TextView(this).apply {
+            text = "Welcome! Select an option below."
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(10, 20, 10, 20)
+        }
+        layout.addView(result)
+
+        addButton(layout, "📡 WiFi Scanner") {
+            scanWifi()
+        }
+
+        addButton(layout, "🔍 Security Check") {
+            scanWifi()
+        }
+
+        addButton(layout, "🔐 Password Test") {
+            passwordTest()
+        }
+
+        addButton(layout, "📱 Router Info") {
+            routerInfo()
+        }
+
+        addButton(layout, "🛡️ Weak Security Detector") {
+            weakSecurity()
+        }
+
+        setContentView(scroll)
+    }
+
+    private fun addButton(
+        layout: LinearLayout,
+        name: String,
+        action: () -> Unit
+    ) {
+        val button = Button(this).apply {
+            text = name
+            textSize = 17f
+            setOnClickListener { action() }
+        }
+        layout.addView(button)
+    }
+
+    private fun requestWifiPermission(): Boolean {
+        val permissions = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions.add(
+                Manifest.permission.NEARBY_WIFI_DEVICES
+            )
+        }
+
+        val missing = permissions.filter {
+            checkSelfPermission(it) !=
+                PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missing.isNotEmpty()) {
+            requestPermissions(
+                missing.toTypedArray(), 101
+            )
+            return false
+        }
+        return true
+    }
+
+    private fun scanWifi() {
+        if (!requestWifiPermission()) return
+
+        if (!wifi.isWifiEnabled) {
+            result.text = "Please turn ON WiFi first."
+            return
+        }
+
+        try {
+            wifi.startScan()
+            val networks = wifi.scanResults
+
+            val output = StringBuilder()
+            output.append("📡 Nearby WiFi Networks\n\n")
+
+            if (networks.isEmpty()) {
+                output.append(
+                    "No scan results available. " +
+                    "Enable Location and try again."
+                )
+            }
+
+            networks.forEach {
+                output.append("SSID: ${it.SSID}\n")
+                output.append("Signal: ${it.level} dBm\n")
+                output.append(
+                    "Security: ${getSecurity(it.capabilities)}\n\n"
+                )
+            }
+
+            result.text = output.toString()
+
+        } catch (e: SecurityException) {
+            result.text = "Permission required!"
+        }
+    }
+
+    private fun getSecurity(cap: String): String {
+        return when {
+            cap.contains("WPA3", true) -> "WPA3"
+            cap.contains("WPA2", true) -> "WPA2"
+            cap.contains("WPA", true) -> "WPA"
+            cap.contains("WEP", true) -> "WEP (Weak)"
+            cap.contains("ESS", true) -> "Open / Check manually"
+            else -> "Unknown"
+        }
+    }
+
+    private fun passwordTest() {
+        val input = EditText(this).apply {
+            hint = "Enter your own WiFi password"
+            inputType = 129
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(input)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("🔐 Password Strength Test")
+            .setView(box)
+            .setPositiveButton("Check") { _, _ ->
+                val pass = input.text.toString()
+                val strength = when {
+                    pass.length < 8 -> "WEAK ❌"
+                    pass.length < 12 -> "MEDIUM ⚠️"
+                    pass.any { it.isDigit() } &&
+                    pass.any { it.isUpperCase() } &&
+                    pass.any { !it.isLetterOrDigit() } &&
+                    pass.length >= 12 -> "STRONG ✅"
+                    pass.length >= 12 -> "MEDIUM"
+                    else -> "WEAK"
+                }
+
+                result.text =
+                    "Password Strength: $strength\n" +
+                    "Password is checked locally."
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun routerInfo() {
+        if (!requestWifiPermission()) return
+
+        try {
+            val info = wifi.connectionInfo
+            val dhcp = wifi.dhcpInfo
+
+            result.text = """
+                📱 ROUTER INFORMATION
+
+                WiFi Name: ${info.ssid}
+                Signal: ${info.rssi} dBm
+
+                Router IP: ${
+                    android.text.format.Formatter
+                        .formatIpAddress(dhcp.gateway)
+                }
+
+                Local IP: ${
+                    android.text.format.Formatter
+                        .formatIpAddress(dhcp.ipAddress)
+                }
+
+                DNS 1: ${
+                    android.text.format.Formatter
+                        .formatIpAddress(dhcp.dns1)
+                }
+
+                DNS 2: ${
+                    android.text.format.Formatter
+                        .formatIpAddress(dhcp.dns2)
+                }
+            """.trimIndent()
+
+        } catch (e: Exception) {
+            result.text = "Could not read router information."
+        }
+    }
+
+    private fun weakSecurity() {
+        if (!requestWifiPermission()) return
+
+        try {
+            val networks = wifi.scanResults
+
+            val weak = networks.filter {
+                val security = getSecurity(it.capabilities)
+                security == "WEP (Weak)" ||
+                security == "WPA" ||
+                security == "Open / Check manually"
+            }
+
+            val output = StringBuilder()
+            output.append("🛡️ SECURITY REPORT\n\n")
+
+            if (weak.isEmpty()) {
+                output.append("No obvious weak networks found.")
+            } else {
+                weak.forEach {
+                    output.append("⚠️ ${it.SSID}\n")
+                    output.append(
+                        "Security: ${getSecurity(it.capabilities)}\n\n"
+                    )
+                }
+            }
+
+            result.text = output.toString()
+
+        } catch (e: SecurityException) {
+            result.text = "Permission required!"
+        }
+    }
+}
